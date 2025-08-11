@@ -47,7 +47,6 @@ OpenVBS bridges the gap between Python's simplicity and VBScript's Windows autom
 - Custom dialog creation
 
 ### 📦 **Advanced Features**
-- Script packaging to .exe files
 - Module system for code reuse
 - Configuration management
 - Performance profiling
@@ -192,19 +191,6 @@ send_email("user@example.com", "Subject", "Message body", "smtp.server.com")
 ```
 
 
-### Packaging Scripts
-
-Convert your VBScript to standalone executables:
-
-```python
-from openvbs import package
-
-# Package current script to .exe
-package.create_sed_file(output_dir, exe_name, vbs_filename, openvbs_root)
-package.run_iexpress(sed_path)
-```
-
----
 
 ## 🛠️ Advanced Features
 
@@ -272,7 +258,6 @@ openvbs/
 │   ├── __init__.py          # Main imports and exports
 │   ├── main.py              # Core functions and language features
 │   ├── runner.py            # VBScript execution engine
-│   ├── package.py           # Script packaging utilities
 ├── files/
 │   ├── windows/
 │   │   └── output.vbs       # Generated VBScript output
@@ -282,21 +267,7 @@ openvbs/
 │   └── examples/            # Example scripts
 ├── tests/                   # Unit tests
 └── LICENSE                  # License file
-## 🔧 Configuration
-
-OpenVBS can be configured through the settings system:
-
-```python
-# Set default paths
-set_setting("vbs_output_path", "C:\\Scripts\\output.vbs")
-set_setting("modules_directory", "C:\\Scripts\\modules")
-
-# Configure execution preferences
-set_setting("auto_execute", True)
-set_setting("verbose_output", True)
-set_setting("backup_scripts", True)
 ```
-
 ---
 
 ## 🎯 Use Cases
@@ -465,11 +436,7 @@ A: Check the generated `output.vbs` file for syntax issues. Use `debug_print()` 
 **Q: File permission errors**  
 A: Run your Python script as Administrator, or ensure the target directories are writable.
 
-**Q: IExpress packaging fails**  
-A: Verify that IExpress is available by running `iexpress` in Command Prompt. Ensure all paths in the .sed file are correct.
 
-
----
 
 ## 📜 License
 
@@ -498,6 +465,7 @@ This project is licensed under the GNU GENERAL PUBLIC LICENSE V3 - see the [LICE
 - [ ] **Scheduled Task API**: Advanced task scheduler integration
 
 ### Version History
+- **v2.0 Patch** - Removed packaging due to high risk of system instability and sudden reboots
 - **v2.0** - Major rewrite with enhanced CLI, templates, and packaging
 - **v1.0** - Initial release with basic VBScript generation
 
