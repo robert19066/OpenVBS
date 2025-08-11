@@ -1,0 +1,14 @@
+{
+  "start_time": "2025-08-11T19:08:18.406150",
+  "system_info": {
+    "os": "nt",
+    "python_version": "3.11",
+    "platform": "win32",
+    "cpu_count": "4",
+    "working_dir": "C:\\Users\\Lenovo\\Desktop\\openVBS"
+  },
+  "end_time": "2025-08-11T19:08:29.611572",
+  "duration": 11.205421924591064,
+  "memory_peak": 0,
+  "cpu_avg": 0
+}

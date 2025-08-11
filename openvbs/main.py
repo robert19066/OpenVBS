@@ -2,14 +2,24 @@ import os
 from openvbs import runner
 import uuid
 import json
+import base64
+import hashlib
+
+
+class VBSExpr:
+    def __init__(self, code: str):
+        self.code = code
+
 
 # ===== PATHS =====
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 VBS_OUTPUT_PATH = os.path.join(BASE_DIR, 'files', 'windows', 'output.vbs')
 MODULES_DIR = os.path.join(BASE_DIR, 'files', 'modules')
 CONFIG_PATH = os.path.join(BASE_DIR, 'files', 'config.json')
+SNIPPETS_DIR = os.path.join(BASE_DIR, 'files', 'snippets')
 
 os.makedirs(MODULES_DIR, exist_ok=True)
+os.makedirs(SNIPPETS_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
 
 # ===== INTERNAL HELPERS =====
@@ -38,6 +48,10 @@ def _format_value(value):
         return "Null"
     else:
         return str(value)
+
+def _generate_unique_name(prefix="var"):
+    """Generate unique variable name"""
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
 # ===== MODULE FUNCTIONS =====
 def export(name=None):
@@ -119,23 +133,62 @@ def code_block(label, code):
     _write(code)
     _write(f"' === End {label} ===")
 
+def raw_vbs(code):
+    """Insert raw VBScript code directly."""
+    _write(code)
+
+def multiline_comment(text):
+    """Add multiline comment."""
+    lines = text.strip().split('\n')
+    for line in lines:
+        _write(f"' {line}")
+
 # ===== VARIABLES =====
 def define_variable(name, value):
-    _write(f'{name} = {_format_value(value)}')
+    if isinstance(value, VBSExpr):
+        _write(f'{name} = {value.code}')
+    else:
+        _write(f'{name} = {_format_value(value)}')
 
 def const_variable(name, value):
     _write(f'Const {name} = {_format_value(value)}')
+
+def dim_variable(name, size=None):
+    """Declare a variable with optional array size."""
+    if size is not None:
+        _write(f'Dim {name}({size})')
+    else:
+        _write(f'Dim {name}')
+
+def redim_array(name, new_size, preserve=False):
+    """Redimension an array."""
+    preserve_keyword = "Preserve " if preserve else ""
+    _write(f'ReDim {preserve_keyword}{name}({new_size})')
+
+def public_variable(name, value=None):
+    """Declare public variable."""
+    if value is not None:
+        _write(f'Public {name}')
+        _write(f'{name} = {_format_value(value)}')
+    else:
+        _write(f'Public {name}')
+
+def private_variable(name, value=None):
+    """Declare private variable."""
+    if value is not None:
+        _write(f'Private {name}')
+        _write(f'{name} = {_format_value(value)}')
+    else:
+        _write(f'Private {name}')
 
 # ===== ARRAYS AND COLLECTIONS =====
 def define_array(name, size_or_items):
     """Define an array with size or initial items."""
     if isinstance(size_or_items, (list, tuple)):
-        # Array with initial items
         items = ', '.join(_format_value(item) for item in size_or_items)
         _write(f'Dim {name}')
         _write(f'{name} = Array({items})')
     else:
-        # Array with specific size
         _write(f'Dim {name}({size_or_items})')
 
 def array_push(array_name, item):
@@ -147,6 +200,52 @@ def array_length(array_name):
     """Get array length."""
     _write(f'UBound({array_name}) + 1')
 
+def array_sort(array_name, ascending=True):
+    """Sort an array using bubble sort."""
+    order = ">" if ascending else "<"
+    _write(f'For i = 0 To UBound({array_name}) - 1')
+    _write(f'    For j = i + 1 To UBound({array_name})')
+    _write(f'        If {array_name}(i) {order} {array_name}(j) Then')
+    _write(f'            temp = {array_name}(i)')
+    _write(f'            {array_name}(i) = {array_name}(j)')
+    _write(f'            {array_name}(j) = temp')
+    _write('        End If')
+    _write('    Next')
+    _write('Next')
+
+def array_join(array_name, delimiter=","):
+    """Join array elements into string."""
+    _write(f'Join({array_name}, {_format_value(delimiter)})')
+
+def array_filter(array_name, filter_value, include=True):
+    """Filter array elements."""
+    include_flag = "True" if include else "False"
+    _write(f'Filter({array_name}, {_format_value(filter_value)}, {include_flag})')
+
+def create_dictionary():
+    """Create a dictionary object."""
+    _write('Set dict = CreateObject("Scripting.Dictionary")')
+
+def dict_add(dict_name, key, value):
+    """Add item to dictionary."""
+    _write(f'{dict_name}.Add {_format_value(key)}, {_format_value(value)}')
+
+def dict_exists(dict_name, key):
+    """Check if key exists in dictionary."""
+    _write(f'{dict_name}.Exists({_format_value(key)})')
+
+def dict_remove(dict_name, key):
+    """Remove item from dictionary."""
+    _write(f'{dict_name}.Remove({_format_value(key)})')
+
+def dict_keys(dict_name):
+    """Get all dictionary keys."""
+    _write(f'{dict_name}.Keys')
+
+def dict_items(dict_name):
+    """Get all dictionary items."""
+    _write(f'{dict_name}.Items')
+
 # ===== LOOPS =====
 def do_while(condition, body, until=False):
     loop_type = "Until" if until else "While"
@@ -154,18 +253,46 @@ def do_while(condition, body, until=False):
     _write(body)
     _write("Loop")
 
-def for_loop(variable, start, end, step, body):
+def do_loop(body, condition=None, until=False):
+    """Do...Loop with optional exit condition."""
+    _write('Do')
+    _write(body)
+    if condition:
+        loop_type = "Until" if until else "While"
+        _write(f'Loop {loop_type} {condition}')
+    else:
+        _write('Loop')
+
+def for_loop(variable, start, end, step=1, body=""):
     """Create a for loop."""
     step_clause = f" Step {step}" if step != 1 else ""
     _write(f'For {variable} = {start} To {end}{step_clause}')
-    _write(body)
+    if body:
+        _write(body)
     _write("Next")
 
-def for_each(variable, collection, body):
+def for_each(variable, collection, body=""):
     """Create a for each loop."""
     _write(f'For Each {variable} In {collection}')
-    _write(body)
+    if body:
+        _write(body)
     _write("Next")
+
+def while_loop(condition, body):
+    """Create a while loop."""
+    _write(f'While {condition}')
+    _write(body)
+    _write('Wend')
+
+def loop_exit():
+    """Exit current loop."""
+    _write('Exit For')
+
+def loop_continue():
+    """Continue to next iteration (simulate with goto)."""
+    label = _generate_unique_name("continue")
+    _write(f'GoTo {label}')
+    _write(f'{label}:')
 
 # ===== DECISIONS =====
 def if_else(condition, true_content, false_content=""):
@@ -176,6 +303,10 @@ def if_else(condition, true_content, false_content=""):
         _write(false_content)
     _write("End If")
 
+def if_then_else_inline(condition, true_value, false_value):
+    """Inline if-then-else expression."""
+    _write(f'IIf({condition}, {_format_value(true_value)}, {_format_value(false_value)})')
+
 def select_case(variable, cases):
     """Create a Select Case statement."""
     _write(f'Select Case {variable}')
@@ -185,6 +316,20 @@ def select_case(variable, cases):
         else:
             _write(f'Case {_format_value(value)}')
         _write(f'    {code}')
+    _write("End Select")
+
+def switch_case(variable, *cases):
+    """Alternative switch-case syntax."""
+    _write(f'Select Case {variable}')
+    for i in range(0, len(cases), 2):
+        if i + 1 < len(cases):
+            case_value = cases[i]
+            case_code = cases[i + 1]
+            if case_value == "default":
+                _write("Case Else")
+            else:
+                _write(f'Case {_format_value(case_value)}')
+            _write(f'    {case_code}')
     _write("End Select")
 
 # ===== ERROR HANDLING =====
@@ -205,6 +350,20 @@ def error_handling(try_block, catch_block):
     _write("    Err.Clear")
     _write("End If")
     _write("On Error Goto 0")
+
+def throw_error(error_number, description="Custom error"):
+    """Raise a custom error."""
+    _write(f'Err.Raise {error_number}, , {_format_value(description)}')
+
+def clear_error():
+    """Clear current error."""
+    _write('Err.Clear')
+
+def get_error_info():
+    """Get error information."""
+    _write('errorNumber = Err.Number')
+    _write('errorDescription = Err.Description')
+    _write('errorSource = Err.Source')
 
 # ===== EVENTS =====
 def on_event(event_name, content):
@@ -236,9 +395,59 @@ def call_function(name, *args):
     else:
         _write(f'{name}()')
 
+def call_subroutine(name, *args):
+    """Call a subroutine."""
+    if args:
+        args_str = ', '.join(_format_value(arg) for arg in args)
+        _write(f'Call {name}({args_str})')
+    else:
+        _write(f'Call {name}')
+
+def return_from_function(value=None):
+    """Return from function early."""
+    if value:
+        _write(f'Exit Function')
+    else:
+        _write('Exit Function')
+
+def return_from_sub():
+    """Return from subroutine early."""
+    _write('Exit Sub')
+
+def byref_parameter(name):
+    """Create ByRef parameter."""
+    return f'ByRef {name}'
+
+def byval_parameter(name):
+    """Create ByVal parameter."""
+    return f'ByVal {name}'
+
+# ===== ADVANCED FUNCTION FEATURES =====
+def lambda_function(parameters, expression):
+    """Create lambda-like function."""
+    func_name = _generate_unique_name("lambda")
+    params = ', '.join(parameters) if parameters else ""
+    _write(f'Function {func_name}({params})')
+    _write(f'    {func_name} = {expression}')
+    _write('End Function')
+    return func_name
+
+def recursive_function(name, parameters, base_case, recursive_case):
+    """Create recursive function template."""
+    params = ', '.join(parameters) if parameters else ""
+    _write(f'Function {name}({params})')
+    _write(f'If {base_case} Then')
+    _write(f'    {name} = [BASE_RESULT]')
+    _write('Else')
+    _write(f'    {name} = {recursive_case}')
+    _write('End If')
+    _write('End Function')
+
 # ===== MESSAGE BOXES AND INPUT =====
 def message_prompt(prompt="Undefined", buttonstyle=0, title="Undefined"):
-    _write(f'MsgBox {_format_value(prompt)}, {buttonstyle}, {_format_value(title)}')
+    msg = prompt.code if isinstance(prompt, VBSExpr) else _format_value(prompt)
+    _write(f'MsgBox {msg}, {buttonstyle}, {_format_value(title)}')
+
 
 def input_prompt(prompt="Undefined", title="Undefined", default=""):
     default_clause = f', {_format_value(default)}' if default else ""
@@ -258,6 +467,49 @@ def custom_dialog(title, message, buttons=None):
     
     _write(f'MsgBox {_format_value(message)}, {button_style}, {_format_value(title)}')
 
+def progress_dialog(title, message, max_value=100):
+    """Create progress dialog using IE."""
+    prog_html = f'''
+    Set objIE = CreateObject("InternetExplorer.Application")
+    objIE.Visible = True
+    objIE.Navigate "about:blank"
+    objIE.Document.Body.innerHTML = "<h3>{message}</h3><progress id='prog' max='{max_value}'></progress>"
+    '''
+    _write(prog_html)
+
+def update_progress(value):
+    """Update progress dialog."""
+    _write(f'objIE.Document.getElementById("prog").value = {value}')
+
+def close_progress():
+    """Close progress dialog."""
+    _write('objIE.Quit')
+
+# ===== ADVANCED UI COMPONENTS =====
+def create_html_gui(title, html_content, width=800, height=600):
+    """Create HTML-based GUI."""
+    gui_code = f'''
+    Set objIE = CreateObject("InternetExplorer.Application")
+    objIE.Visible = True
+    objIE.Navigate "about:blank"
+    objIE.Document.Title = {_format_value(title)}
+    objIE.Width = {width}
+    objIE.Height = {height}
+    objIE.Document.Body.innerHTML = {_format_value(html_content)}
+    '''
+    _write(gui_code)
+
+def create_form_gui():
+    """Create Windows Forms GUI."""
+    _write('Set objShell = CreateObject("WScript.Shell")')
+    _write('Set objFSO = CreateObject("Scripting.FileSystemObject")')
+    _write('Set objIE = CreateObject("InternetExplorer.Application")')
+
+def toast_notification(message, duration=3):
+    """Show toast notification."""
+    _write(f'Set objShell = CreateObject("WScript.Shell")')
+    _write(f'objShell.Popup {_format_value(message)}, {duration}, "Notification", 64')
+
 # ===== FILE SYSTEM OPERATIONS =====
 def file_system_object():
     """Create a FileSystemObject."""
@@ -271,20 +523,61 @@ def create_file(path, content=""):
         _write(f'file.Write {_format_value(content)}')
     _write('file.Close')
 
-def read_file(path):
-    """Read file content."""
+def read_file(path, encoding="ASCII"):
+    """Read file content with encoding support."""
+    file_system_object()
+    if encoding.upper() == "UTF8":
+        _write('Set adoStream = CreateObject("ADODB.Stream")')
+        _write('adoStream.Open')
+        _write('adoStream.Type = 2')
+        _write('adoStream.Charset = "UTF-8"')
+        _write(f'adoStream.LoadFromFile {_format_value(path)}')
+        _write('content = adoStream.ReadText')
+        _write('adoStream.Close')
+    else:
+        _write(f'Set file = fso.OpenTextFile({_format_value(path)}, 1)')
+        _write('content = file.ReadAll')
+        _write('file.Close')
+
+def write_file(path, content, append=False, encoding="ASCII"):
+    """Write content to file with encoding support."""
+    file_system_object()
+    if encoding.upper() == "UTF8":
+        _write('Set adoStream = CreateObject("ADODB.Stream")')
+        _write('adoStream.Open')
+        _write('adoStream.Type = 2')
+        _write('adoStream.Charset = "UTF-8"')
+        _write(f'adoStream.WriteText {_format_value(content)}')
+        _write(f'adoStream.SaveToFile {_format_value(path)}, 2')
+        _write('adoStream.Close')
+    else:
+        mode = 8 if append else 2
+        _write(f'Set file = fso.OpenTextFile({_format_value(path)}, {mode}, True)')
+        _write(f'file.Write {_format_value(content)}')
+        _write('file.Close')
+
+def read_file_lines(path):
+    """Read file line by line."""
     file_system_object()
     _write(f'Set file = fso.OpenTextFile({_format_value(path)}, 1)')
-    _write('content = file.ReadAll')
+    _write('Dim lines()')
+    _write('ReDim lines(-1)')
+    _write('Do Until file.AtEndOfStream')
+    _write('    ReDim Preserve lines(UBound(lines) + 1)')
+    _write('    lines(UBound(lines)) = file.ReadLine')
+    _write('Loop')
     _write('file.Close')
 
-def write_file(path, content, append=False):
-    """Write content to file."""
+def copy_file(source, destination, overwrite=True):
+    """Copy file."""
     file_system_object()
-    mode = 8 if append else 2  # 8 = append, 2 = write
-    _write(f'Set file = fso.OpenTextFile({_format_value(path)}, {mode}, True)')
-    _write(f'file.Write {_format_value(content)}')
-    _write('file.Close')
+    overwrite_flag = "True" if overwrite else "False"
+    _write(f'fso.CopyFile {_format_value(source)}, {_format_value(destination)}, {overwrite_flag}')
+
+def move_file(source, destination):
+    """Move file."""
+    file_system_object()
+    _write(f'fso.MoveFile {_format_value(source)}, {_format_value(destination)}')
 
 def delete_file(path):
     """Delete a file."""
@@ -296,6 +589,36 @@ def file_exists(path):
     file_system_object()
     _write(f'fso.FileExists({_format_value(path)})')
 
+def get_file_size(path):
+    """Get file size."""
+    file_system_object()
+    _write(f'Set file = fso.GetFile({_format_value(path)})')
+    _write('fileSize = file.Size')
+
+def get_file_date(path, date_type="modified"):
+    """Get file date."""
+    file_system_object()
+    _write(f'Set file = fso.GetFile({_format_value(path)})')
+    if date_type == "created":
+        _write('fileDate = file.DateCreated')
+    elif date_type == "accessed":
+        _write('fileDate = file.DateLastAccessed')
+    else:
+        _write('fileDate = file.DateLastModified')
+
+def get_file_attributes(path):
+    """Get file attributes."""
+    file_system_object()
+    _write(f'Set file = fso.GetFile({_format_value(path)})')
+    _write('fileAttributes = file.Attributes')
+
+def set_file_attributes(path, attributes):
+    """Set file attributes."""
+    file_system_object()
+    _write(f'Set file = fso.GetFile({_format_value(path)})')
+    _write(f'file.Attributes = {attributes}')
+
+# ===== FOLDER OPERATIONS =====
 def folder_exists(path):
     """Check if folder exists."""
     file_system_object()
@@ -306,22 +629,77 @@ def create_folder(path):
     file_system_object()
     _write(f'fso.CreateFolder {_format_value(path)}')
 
+def delete_folder(path):
+    """Delete a folder."""
+    file_system_object()
+    _write(f'fso.DeleteFolder {_format_value(path)}')
+
+def copy_folder(source, destination):
+    """Copy folder."""
+    file_system_object()
+    _write(f'fso.CopyFolder {_format_value(source)}, {_format_value(destination)}')
+
+def move_folder(source, destination):
+    """Move folder."""
+    file_system_object()
+    _write(f'fso.MoveFolder {_format_value(source)}, {_format_value(destination)}')
+
 def get_files_in_folder(path):
     """Get all files in a folder."""
     file_system_object()
     _write(f'Set folder = fso.GetFolder({_format_value(path)})')
     _write('Set files = folder.Files')
 
+def get_subfolders(path):
+    """Get all subfolders."""
+    file_system_object()
+    _write(f'Set folder = fso.GetFolder({_format_value(path)})')
+    _write('Set subfolders = folder.SubFolders')
+
+def get_folder_size(path):
+    """Get folder size recursively."""
+    file_system_object()
+    _write(f'''
+Function GetFolderSize(folderPath)
+    Dim totalSize, folder, file, subfolder
+    totalSize = 0
+    Set folder = fso.GetFolder(folderPath)
+    For Each file In folder.Files
+        totalSize = totalSize + file.Size
+    Next
+    For Each subfolder In folder.SubFolders
+        totalSize = totalSize + GetFolderSize(subfolder.Path)
+    Next
+    GetFolderSize = totalSize
+End Function
+''')
+    _write(f'folderSize = GetFolderSize({_format_value(path)})')
+
+def get_temp_folder():
+    """Get temporary folder path."""
+    file_system_object()
+    _write('tempFolder = fso.GetSpecialFolder(2)')
+
+def get_windows_folder():
+    """Get Windows folder path."""
+    file_system_object()
+    _write('windowsFolder = fso.GetSpecialFolder(0)')
+
+def get_system_folder():
+    """Get System folder path."""
+    file_system_object()
+    _write('systemFolder = fso.GetSpecialFolder(1)')
+
 # ===== WINDOWS INTEGRATION =====
 def create_wsh_shell():
     """Create Windows Script Host Shell object."""
     _write('Set WshShell = CreateObject("WScript.Shell")')
 
-def registry_read(key, value_name):
+def registry_read(key, value_name=""):
     """Read from Windows registry."""
     create_wsh_shell()
     full_key = f"{key}\\{value_name}" if value_name else key
-    _write(f'WshShell.RegRead({_format_value(full_key)})')
+    _write(f'regValue = WshShell.RegRead({_format_value(full_key)})')
 
 def registry_write(key, value_name, value, reg_type="REG_SZ"):
     """Write to Windows registry."""
@@ -329,312 +707,54 @@ def registry_write(key, value_name, value, reg_type="REG_SZ"):
     full_key = f"{key}\\{value_name}" if value_name else key
     _write(f'WshShell.RegWrite {_format_value(full_key)}, {_format_value(value)}, {_format_value(reg_type)}')
 
+def registry_delete(key, value_name=""):
+    """Delete registry key or value."""
+    create_wsh_shell()
+    full_key = f"{key}\\{value_name}" if value_name else key
+    _write(f'WshShell.RegDelete {_format_value(full_key)}')
+
 def get_env_var(name):
     """Get environment variable."""
     create_wsh_shell()
-    _write(f'WshShell.ExpandEnvironmentStrings("%{name}%")')
+    _write(f'envVar = WshShell.ExpandEnvironmentStrings("%{name}%")')
 
-def set_env_var(name, value):
-    """Set environment variable."""
+def set_env_var(name, value, scope="PROCESS"):
     create_wsh_shell()
-    _write(f'WshShell.Environment("PROCESS")({_format_value(name)}) = {_format_value(value)}')
+    val_str = value.code if isinstance(value, VBSExpr) else _format_value(value)
+    _write(f'WshShell.Environment("{scope}")({_format_value(name)}) = {val_str}')
+
 
 def shell_execute(command, window_style=1, wait_on_return=True):
     """Execute a shell command."""
     create_wsh_shell()
     wait = "True" if wait_on_return else "False"
-    _write(f'WshShell.Run {_format_value(command)}, {window_style}, {wait}')
+    _write(f'returnCode = WshShell.Run({_format_value(command)}, {window_style}, {wait})')
 
-def run_program(path, args="", wait=True):
+def run_program(path, args="", wait=True, window_style=1):
     """Run a program with arguments."""
     command = f'"{path}" {args}'.strip()
-    shell_execute(command, wait_on_return=wait)
+    shell_execute(command, window_style, wait_on_return=wait)
 
-# ===== DATA PROCESSING =====
-def string_replace(text, find, replace):
-    """Replace text in string."""
-    _write(f'Replace({text}, {_format_value(find)}, {_format_value(replace)})')
+def create_shortcut(target, shortcut_path, description="", working_dir=""):
+    """Create a shortcut."""
+    create_wsh_shell()
+    _write(f'Set link = WshShell.CreateShortcut({_format_value(shortcut_path)})')
+    _write(f'link.TargetPath = {_format_value(target)}')
+    if description:
+        _write(f'link.Description = {_format_value(description)}')
+    if working_dir:
+        _write(f'link.WorkingDirectory = {_format_value(working_dir)}')
+    _write('link.Save')
 
-def string_split(text, delimiter):
-    """Split string by delimiter."""
-    _write(f'Split({text}, {_format_value(delimiter)})')
+def send_keys(keys, app_title=""):
+    """Send keystrokes to application."""
+    create_wsh_shell()
+    if app_title:
+        _write(f'WshShell.AppActivate {_format_value(app_title)}')
+        _write('WScript.Sleep 500')
+    _write(f'WshShell.SendKeys {_format_value(keys)}')
 
-def string_length(text):
-    """Get string length."""
-    _write(f'Len({text})')
-
-def string_upper(text):
-    """Convert to uppercase."""
-    _write(f'UCase({text})')
-
-def string_lower(text):
-    """Convert to lowercase."""
-    _write(f'LCase({text})')
-
-def string_trim(text):
-    """Trim whitespace."""
-    _write(f'Trim({text})')
-
-def string_format(template, *args):
-    """Format string with arguments."""
-    # This is a simplified version - VBS doesn't have printf-style formatting
-    result = template
-    for i, arg in enumerate(args):
-        result = result.replace(f'{{{i}}}', str(arg))
-    _write(_format_value(result))
-
-# ===== MATH OPERATIONS =====
-def math_random(min_val=0, max_val=1):
-    """Generate random number."""
-    _write('Randomize')
-    if min_val == 0 and max_val == 1:
-        _write('Rnd()')
-    else:
-        _write(f'Int(({max_val} - {min_val} + 1) * Rnd + {min_val})')
-
-def math_round(number, decimals=0):
-    """Round number to specified decimals."""
-    if decimals == 0:
-        _write(f'Round({number})')
-    else:
-        _write(f'Round({number}, {decimals})')
-
-def math_abs(number):
-    """Get absolute value."""
-    _write(f'Abs({number})')
-
-def math_sqrt(number):
-    """Get square root."""
-    _write(f'Sqr({number})')
-
-def math_power(base, exponent):
-    """Raise to power."""
-    _write(f'{base} ^ {exponent}')
-
-# ===== DATE/TIME =====
-def current_date():
-    """Get current date."""
-    _write('Date')
-
-def current_time():
-    """Get current time."""
-    _write('Time')
-
-def current_datetime():
-    """Get current date and time."""
-    _write('Now')
-
-def date_add(date, interval, number):
-    """Add interval to date."""
-    _write(f'DateAdd({_format_value(interval)}, {number}, {date})')
-
-def date_diff(interval, date1, date2):
-    """Get difference between dates."""
-    _write(f'DateDiff({_format_value(interval)}, {date1}, {date2})')
-
-def format_date(date, format_string=""):
-    """Format date."""
-    if format_string:
-        _write(f'FormatDateTime({date})')
-    else:
-        _write(f'FormatDateTime({date})')
-
-# ===== NETWORK OPERATIONS =====
-def create_http_object():
-    """Create HTTP request object."""
-    _write('Set http = CreateObject("MSXML2.XMLHTTP")')
-
-def http_get(url, headers=None):
-    """Perform HTTP GET request."""
-    create_http_object()
-    _write(f'http.Open "GET", {_format_value(url)}, False')
-    if headers:
-        for key, value in headers.items():
-            _write(f'http.setRequestHeader {_format_value(key)}, {_format_value(value)}')
-    _write('http.Send')
-    _write('responseText = http.responseText')
-
-def http_post(url, data, headers=None):
-    """Perform HTTP POST request."""
-    create_http_object()
-    _write(f'http.Open "POST", {_format_value(url)}, False')
-    if headers:
-        for key, value in headers.items():
-            _write(f'http.setRequestHeader {_format_value(key)}, {_format_value(value)}')
-    _write(f'http.Send {_format_value(data)}')
-    _write('responseText = http.responseText')
-
-def download_file(url, local_path):
-    """Download file from URL."""
-    create_http_object()
-    _write(f'http.Open "GET", {_format_value(url)}, False')
-    _write('http.Send')
-    
-    file_system_object()
-    _write(f'Set file = fso.CreateTextFile({_format_value(local_path)}, True)')
-    _write('file.Write http.responseText')
-    _write('file.Close')
-
-# ===== DEBUGGING AND UTILITIES =====
-def debug_print(message):
-    """Print debug message."""
-    _write(f'WScript.Echo "[DEBUG] " & {_format_value(message)}')
-
-def log_to_file(message, log_file="debug.log"):
-    """Log message to file."""
-    write_file(log_file, f"[{current_datetime()}] {message}\n", append=True)
-
-def assert_condition(condition, message="Assertion failed"):
-    """Assert a condition."""
-    _write(f'If Not ({condition}) Then')
-    _write(f'    WScript.Echo "[ASSERT] {_escape_string(message)}"')
-    _write(f'    WScript.Quit 1')
-    _write('End If')
-
-def generate_guid():
-    """Generate a GUID string."""
-    guid = str(uuid.uuid4())
-    _write(f'guid = "{guid}"')
-    return guid
-
-def start_timer(name):
-    """Start a performance timer."""
-    _write(f'{name}_StartTime = Timer')
-
-def end_timer(name):
-    """End a performance timer and show elapsed time."""
-    _write(f'{name}_EndTime = Timer')
-    _write(f'WScript.Echo "[TIMER] {name}: " & ({name}_EndTime - {name}_StartTime) & " seconds"')
-
-# ===== VALIDATION AND TYPE CHECKING =====
-def is_empty(variable):
-    _write(f'IsEmpty({variable})')
-
-def is_null(variable):
-    _write(f'IsNull({variable})')
-
-def is_object(variable):
-    _write(f'IsObject({variable})')
-
-def is_numeric(variable):
-    _write(f'IsNumeric({variable})')
-
-def is_date(variable):
-    _write(f'IsDate({variable})')
-
-def type_name(variable):
-    _write(f'TypeName({variable})')
-
-def var_type(variable):
-    _write(f'VarType({variable})')
-
-# ===== OBJECT CREATION =====
-def create_object(object_name):
-    _write(f'Set obj = CreateObject({_format_value(object_name)})')
-
-def get_object(object_path):
-    """Get reference to existing object."""
-    _write(f'Set obj = GetObject({_format_value(object_path)})')
-
-# ===== SYSTEM INFORMATION =====
-def wmi_query(query):
-    """Execute WMI query."""
-    _write('Set objWMIService = GetObject("winmgmts:")')
-    _write(f'Set colItems = objWMIService.ExecQuery({_format_value(query)})')
-
-def get_system_info():
-    """Get basic system information."""
-    wmi_query("SELECT * FROM Win32_ComputerSystem")
-    _write('For Each objItem in colItems')
-    _write('    WScript.Echo "Computer: " & objItem.Name')
-    _write('    WScript.Echo "Memory: " & objItem.TotalPhysicalMemory')
-    _write('Next')
-
-def get_os_info():
-    """Get operating system information."""
-    wmi_query("SELECT * FROM Win32_OperatingSystem")
-    _write('For Each objItem in colItems')
-    _write('    WScript.Echo "OS: " & objItem.Caption')
-    _write('    WScript.Echo "Version: " & objItem.Version')
-    _write('Next')
-
-# ===== ADVANCED UI =====
-def show_notification(title, message, icon="info"):
-    """Show system tray notification (Windows 10+)."""
-    _write('Set objShell = CreateObject("WScript.Shell")')
-    # This is a simplified notification - actual implementation would need PowerShell or COM
-    _write(f'objShell.Popup {_format_value(message)}, 5, {_format_value(title)}, 64')
-
-def file_picker_dialog(title="Select File", filter="*.*"):
-    """Show file picker dialog."""
-    _write('Set objDialog = CreateObject("SAFRCFileDlg.FileSave")')
-    _write(f'objDialog.FileName = {_format_value(filter)}')
-    _write('objDialog.ShowSave')
-
-def folder_picker_dialog(title="Select Folder"):
-    """Show folder picker dialog."""
-    _write('Set objShell = CreateObject("Shell.Application")')
-    _write(f'Set objFolder = objShell.BrowseForFolder(0, {_format_value(title)}, 0)')
-
-# ===== EMAIL =====
-def send_email(to, subject, body, smtp_server="", from_addr=""):
-    """Send email (requires CDO configuration)."""
-    _write('Set objMessage = CreateObject("CDO.Message")')
-    _write('Set objConfig = CreateObject("CDO.Configuration")')
-    
-    if smtp_server:
-        _write(f'objConfig.Fields("http://schemas.microsoft.com/cdo/configuration/smtpserver") = {_format_value(smtp_server)}')
-        _write('objConfig.Fields("http://schemas.microsoft.com/cdo/configuration/smtpserverport") = 25')
-        _write('objConfig.Fields.Update')
-        _write('objMessage.Configuration = objConfig')
-    
-    if from_addr:
-        _write(f'objMessage.From = {_format_value(from_addr)}')
-    _write(f'objMessage.To = {_format_value(to)}')
-    _write(f'objMessage.Subject = {_format_value(subject)}')
-    _write(f'objMessage.TextBody = {_format_value(body)}')
-    _write('objMessage.Send')
-
-# ===== PASSWORD AND SECURITY =====
-def snippet_password_input():
-    """Snippet for secure password input."""
-    code = '''Set objShell = CreateObject("WScript.Shell")
-Set objIE = CreateObject("InternetExplorer.Application")
-objIE.Navigate "about:blank"
-objIE.Visible = False
-objIE.Document.Body.innerHTML = "<input type='password' id='pwd'>"
-password = objIE.Document.getElementById("pwd").value
-objIE.Quit'''
-    _write(code)
-
-def snippet_admin_check():
-    """Check if running as administrator."""
-    code = '''Set objShell = CreateObject("WScript.Shell")
-Set objWMI = GetObject("winmgmts:")
-Set colItems = objWMI.ExecQuery("SELECT * FROM Win32_Process WHERE ProcessId = " & objShell.Environment("PROCESS")("PROCESSOR_IDENTIFIER"))
-isAdmin = False
-For Each objItem in colItems
-    If InStr(objItem.ExecutablePath, "System32") > 0 Then
-        isAdmin = True
-    End If
-Next'''
-    _write(code)
-
-def snippet_multi_choice_menu():
-    """Create a multi-choice menu."""
-    code = '''choices = Array("Option 1", "Option 2", "Option 3", "Exit")
-Do
-    menu = "Please select an option:" & vbCrLf
-    For i = 0 To UBound(choices)
-        menu = menu & (i + 1) & ". " & choices(i) & vbCrLf
-    Next
-    choice = InputBox(menu, "Menu")
-    If IsNumeric(choice) Then
-        choice = CInt(choice)
-        If choice >= 1 And choice <= UBound(choices) + 1 Then
-            WScript.Echo "You selected: " & choices(choice - 1)
-            If choice = UBound(choices) + 1 Then Exit Do
-        End If
-    End If
-Loop While True'''
-    _write(code)
+def get_current_directory():
+    """Get current working directory."""
+    create_wsh_shell()
+    _write('currentDir = WshShell.CurrentDirectory')

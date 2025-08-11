@@ -1,0 +1,110 @@
+{
+  "6f23b094202ef6800de8cab08a32db4d": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 4.852426528930664,
+    "timestamp": "2025-08-11T18:36:44.669908",
+    "cached_at": "2025-08-11T18:36:44.669908",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "c91e5078e250f26b81ca330f689ff8b1": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 10.402034044265747,
+    "timestamp": "2025-08-11T19:08:29.613573",
+    "cached_at": "2025-08-11T19:08:29.614576",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "5209da69ed0fef55338ebfe2ea2db9df": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 7.404668092727661,
+    "timestamp": "2025-08-11T19:09:31.708534",
+    "cached_at": "2025-08-11T19:09:31.709528",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "fed2cd4689d13db9edad9e5d2525131d": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 5.051231145858765,
+    "timestamp": "2025-08-11T19:10:23.560913",
+    "cached_at": "2025-08-11T19:10:23.560913",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "f564fbc7decd9e748ca9e7edf5ca5414": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 5.267990350723267,
+    "timestamp": "2025-08-11T19:14:54.868032",
+    "cached_at": "2025-08-11T19:14:54.869030",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "f9a9c383faca73dbe00061365453bfb4": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs(6, 1) Microsoft VBScript runtime error: Type mismatch: '[object]'\n\n",
+    "duration": 7.376774311065674,
+    "timestamp": "2025-08-11T19:17:44.548649",
+    "cached_at": "2025-08-11T19:17:44.549649",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "273541c4add178c4a49b44e583ccccbf": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 6.558226108551025,
+    "timestamp": "2025-08-11T19:18:25.008047",
+    "cached_at": "2025-08-11T19:18:25.009050",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "d3831601b1cea9afb30027f7245974af": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 3.550809621810913,
+    "timestamp": "2025-08-11T19:30:23.949472",
+    "cached_at": "2025-08-11T19:30:23.950468",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "02461a0859f7898ccf5c4bb884b56b07": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 11.905577421188354,
+    "timestamp": "2025-08-11T19:34:35.005188",
+    "cached_at": "2025-08-11T19:34:35.005188",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "7f5e9ebe5454790af59453ebf005a656": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 2.3263790607452393,
+    "timestamp": "2025-08-11T19:52:38.660128",
+    "cached_at": "2025-08-11T19:52:38.660128",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "8af8ae6bb2522ba5088f2e5629e188d6": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 3.8347678184509277,
+    "timestamp": "2025-08-11T19:54:29.019698",
+    "cached_at": "2025-08-11T19:54:29.020693",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  },
+  "2cc11838088c554c0c96ac67a6481123": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "",
+    "duration": 1.9970662593841553,
+    "timestamp": "2025-08-11T19:54:38.647320",
+    "cached_at": "2025-08-11T19:54:38.648321",
+    "file_path": "C:\\Users\\Lenovo\\Desktop\\openVBS\\files\\windows\\output.vbs"
+  }
+}
