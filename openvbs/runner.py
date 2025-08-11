@@ -34,8 +34,8 @@ def _get_file_info(file_path: str) -> dict:
 
 def _print_header():
     """Print a styled header."""
-    print(f"{Fore.MAGENTA}{Style.BRIGHT}╭─ OpenVBS Framework v2.0 ─╮")
-    print(f"{Fore.MAGENTA}│  VBScript Generation Tool  │")
+    print(f"{Fore.MAGENTA}{Style.BRIGHT}╭─ OpenVBS Framework v2.0  ─╮")
+    print(f"{Fore.MAGENTA}│  VBScript Generation Tool │")
     print(f"{Fore.MAGENTA}╰───────────────────────────╯{Style.RESET_ALL}")
 
 def _print_file_stats(file_info: dict, file_path: str):
