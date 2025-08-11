@@ -192,23 +192,6 @@ download_file("https://example.com/file.zip", "C:\\Downloads\\file.zip")
 send_email("user@example.com", "Subject", "Message body", "smtp.server.com")
 ```
 
-### Templates
-
-OpenVBS includes ready-made templates for common tasks:
-
-```python
-# System monitoring
-template_system_monitor()
-
-# File organization
-template_file_organizer()
-
-# Backup script
-template_backup_script()
-
-# Log file analyzer
-template_log_analyzer()
-```
 
 ### Packaging Scripts
 
