@@ -1,4 +1,4 @@
-# OpenVBS Framework 🚀
+# GNU OpenVBS Framework 🚀
 
 **A powerful Python toolkit for generating and executing VBScript (.vbs) files with ease.**
 
