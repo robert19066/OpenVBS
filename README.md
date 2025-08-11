@@ -2,7 +2,7 @@
 
 **A powerful Python toolkit for generating and executing VBScript (.vbs) files with ease.**
 
-OpenVBS bridges the gap between Python's simplicity and VBScript's Windows automation capabilities, allowing you to create sophisticated Windows automation scripts using intuitive Python functions.
+OpenVBS bridges the gap between Python's simplicity and VBScript's Windows automation capabilities, allowing you to create sophisticated Windows automation scripts using intuitive Python functions and an intuitive CLI.
 
 ---
 
@@ -51,7 +51,6 @@ OpenVBS bridges the gap between Python's simplicity and VBScript's Windows autom
 - Module system for code reuse
 - Configuration management
 - Performance profiling
-- Code templates and snippets
 
 ---
 
