@@ -1,5 +1,5 @@
 # GNU OpenVBS Framework 🚀
-
+![<- openVBS logo. if you see this,the image didnt loaded :(](https://i.postimg.cc/7Z4cQVGv/glitch-image-1755022403.png)
 **A powerful Python toolkit for generating and executing VBScript (.vbs) files with ease.**
 
 OpenVBS bridges the gap between Python's simplicity and VBScript's Windows automation capabilities, allowing you to create sophisticated Windows automation scripts using intuitive Python functions and an intuitive CLI.
