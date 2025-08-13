@@ -5,10 +5,27 @@ import json
 import base64
 import hashlib
 
+from openvbs.runner import NextLevelCLI
+from openvbs.plugin import PluginManager
+
+cli = NextLevelCLI()
+plugin_manager = PluginManager(cli)
+plugin_manager.load_plugins()
+
+# Call injected function
+func = plugin_manager.get_function("generate_backup_script")
+if func:
+    func()
+else:
+    print("⚠️ No plugin function named 'generate_backup_script'")
+
 
 class VBSExpr:
-    def __init__(self, code: str):
+    def __init__(self, code):
         self.code = code
+
+    def __str__(self):
+        return self.code
 
 
 # ===== PATHS =====
@@ -53,8 +70,39 @@ def _generate_unique_name(prefix="var"):
     """Generate unique variable name"""
     return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
+
+# === PLUGIN FUNCTIONS START ===
+def generate_backup_script():
+    print("📝 Generating backup VBScript...")
+def generate_diagnostics_script():
+    print("📝 Generating diagnostics VBScript...")
+def generate_restore_script():
+    print("📝 Generating restore VBScript...")
+def generate_template(args):
+    templates = {
+        "open_browser": 'Set IE = CreateObject("InternetExplorer.Application")\nIE.Visible = True\nIE.Navigate "https://example.com"',
+        "send_keys": 'Set WshShell = CreateObject("WScript.Shell")\nWshShell.SendKeys "Hello World"',
+        "launch_app": 'Set WshShell = CreateObject("WScript.Shell")\nWshShell.Run "notepad.exe"'
+    }
+
+    if not args:
+        print("📄 Available templates: open_browser, send_keys, launch_app")
+        return
+
+    key = args[0]
+    if key in templates:
+        print(f"📄 VBScript Template for '{key}':\n")
+        print(templates[key])
+    else:
+        print(f"⚠️ Unknown template: {key}")
+# === PLUGIN FUNCTIONS END ===
+
+
+
+
 # ===== MODULE FUNCTIONS =====
-def export(name=None):
+
+def export(name=None): #please fix my indentation plsss
     """Save current VBS code as a module file."""
     content = _read_vbs().strip()
     if not content:
@@ -146,9 +194,9 @@ def multiline_comment(text):
 # ===== VARIABLES =====
 def define_variable(name, value):
     if isinstance(value, VBSExpr):
-        _write(f'{name} = {value.code}')
+        _write(f'{name} = {value.code}\n')
     else:
-        _write(f'{name} = {_format_value(value)}')
+        _write(f'{name} = "{_escape_string(str(value))}"\n')
 
 def const_variable(name, value):
     _write(f'Const {name} = {_format_value(value)}')
@@ -245,6 +293,10 @@ def dict_keys(dict_name):
 def dict_items(dict_name):
     """Get all dictionary items."""
     _write(f'{dict_name}.Items')
+
+def write_raw(code):
+    """Write raw code without formatting."""
+    _write(code)
 
 # ===== LOOPS =====
 def do_while(condition, body, until=False):
@@ -680,6 +732,21 @@ def get_temp_folder():
     file_system_object()
     _write('tempFolder = fso.GetSpecialFolder(2)')
 
+def current_datetime():
+    """Get current date and time."""
+    file_system_object()
+    _write('currentDateTime = Now')
+
+def string_replace(string, find, replace):
+    """Replace all occurrences of a substring."""
+    file_system_object()
+    _write(f'result = Replace({_format_value(string)}, {_format_value(find)}, {_format_value(replace)})')
+
+def get_variable(name):
+    """Get a variable value."""
+    file_system_object()
+    _write(f'varValue = {name}')
+
 def get_windows_folder():
     """Get Windows folder path."""
     file_system_object()
@@ -724,11 +791,19 @@ def set_env_var(name, value, scope="PROCESS"):
     _write(f'WshShell.Environment("{scope}")({_format_value(name)}) = {val_str}')
 
 
-def shell_execute(command, window_style=1, wait_on_return=True):
-    """Execute a shell command."""
-    create_wsh_shell()
-    wait = "True" if wait_on_return else "False"
-    _write(f'returnCode = WshShell.Run({_format_value(command)}, {window_style}, {wait})')
+def shell_execute(command):
+    """Run a shell command (VBS expression or variable)."""
+    if isinstance(command, VBSExpr):
+        _write(f'Set WshShell = CreateObject("WScript.Shell")\n')
+        _write(f'returnCode = WshShell.Run({command.expr}, 1, True)\n')
+    elif isinstance(command, str) and command.isidentifier():
+        _write(f'Set WshShell = CreateObject("WScript.Shell")\n')
+        _write(f'returnCode = WshShell.Run({command}, 1, True)\n')
+    else:
+        # fallback: treat as string literal
+        _write(f'Set WshShell = CreateObject("WScript.Shell")\n')
+        _write(f'returnCode = WshShell.Run("{command}", 1, True)\n')
+
 
 def run_program(path, args="", wait=True, window_style=1):
     """Run a program with arguments."""

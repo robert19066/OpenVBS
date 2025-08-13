@@ -19,6 +19,16 @@ runner   - Utilities for executing and analyzing VBScript files.
 ai       - AI integration for enhanced scripting capabilities.
 """
 
+
+# openvbs/__init__.py
+from .plugin import PluginManager
+
+def register_plugins(cli):
+    manager = PluginManager(cli)
+    manager.load_plugins()
+
+from .cli import *
+
 from .main import VBSExpr
 
 

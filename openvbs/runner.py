@@ -9,6 +9,8 @@ from typing import Optional, Dict, List, Tuple, Any
 from datetime import datetime
 from pathlib import Path
 
+version = "V4.0"
+
 try:
     from colorama import Fore, Style, Back, init
     init(autoreset=True)
@@ -347,7 +349,13 @@ class NextLevelCLI:
         self.style = TerminalStyle()
         self.execution_history = []
         self.load_user_profile()
-    
+        self.commands = {}  # CLI command registry
+        
+        
+    def register_command(self, name: str, handler):
+        """Register a CLI command from a plugin."""
+        self.commands[name] = handler
+
     def load_user_profile(self):
         """Load user preferences and statistics."""
         try:
@@ -386,7 +394,7 @@ class NextLevelCLI:
             time.sleep(0.1)
         
         print(f"{colors['secondary']}")
-        print("                    Next-Level VBScript Framework v3.0")
+        print(f"                    Next-Level VBScript Framework {version}")
         print(f"                    {self.style.SYMBOLS['lightning']} Powered by AI-Enhanced Execution {self.style.SYMBOLS['lightning']}")
         print(f"{Style.RESET_ALL}")
     
