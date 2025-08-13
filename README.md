@@ -251,6 +251,15 @@ on_error_resume_next()
 # ... code that might fail ...
 on_error_goto_zero()
 ```
+### Plugins!
+
+To use use plugins folow these steps:
+
+- Take your plugin file and paste it to files/plugins(or inside PMN, run the command plugin install <url>).
+- Run cli.bat.
+- Run plugin load.
+- Run plugin list(for seeing your plugins).
+- Run plugin include.
 
 ---
 
