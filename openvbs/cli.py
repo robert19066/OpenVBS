@@ -1,12 +1,23 @@
 # openvbs/cli.py
 
 
+import importlib
 import os
 import requests
 from openvbs.runner import NextLevelCLI
 from openvbs.plugin import PluginManager
 
 PLUGIN_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'files', 'plugins'))
+
+def validate_plugin_file(path):
+    try:
+        spec = importlib.util.spec_from_file_location("temp_plugin", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return hasattr(module, '__plugin__') and hasattr(module, 'register')
+    except Exception:
+        return False
+
 
 def launch_cli():
     cli = NextLevelCLI()
@@ -15,7 +26,7 @@ def launch_cli():
     colors = cli.theme_manager.colors
     cli.print_animated_banner()
 
-    print(f"\n{colors['secondary']}Welcome to OpenVBS Plugin Management Console(PMC) 🌟")
+    print(f"\n{colors['secondary']}Welcome to OpenVBS Plugin Management Console(PMC) 🌟 V2")
     print(f"Type 'help' for commands, 'exit' to quit.\n")
 
     while True:
@@ -52,7 +63,7 @@ def print_help():
   exit               - Quit the CLI
   plugin load        - Load all plugins
   plugin list        - Show loaded plugins
-  plugin install <url> - Install plugin from URL
+  plugin install <url> - Install plugin from URL(WARNING,IT MAY NOT INSTALL THE FILE WITH .PY)
   plugin remove <name> - Remove plugin by filename
   plugin info <name>   - Show plugin comments
   hook <name>        - Run extension hook manually
@@ -109,13 +120,26 @@ def run_hook(args, plugin_manager):
 
 def install_plugin_from_url(url):
     try:
+        # Extract and sanitize filename
         name = url.split('/')[-1]
+        if not name.endswith('.py'):
+            name += '.py'
         path = os.path.join(PLUGIN_DIR, name)
+
+        # Fetch plugin content
         response = requests.get(url)
         response.raise_for_status()
+
+        # Save plugin file
         with open(path, 'w', encoding='utf-8') as f:
             f.write(response.text)
+
         print(f"✅ Installed plugin: {name}")
+
+        # Optional: Validate plugin structure
+        if not validate_plugin_file(path):
+            print(f"⚠️ Warning: {name} may not be a valid plugin (missing __plugin__ or register())")
+
     except Exception as e:
         print(f"❌ Failed to install plugin: {e}")
 
