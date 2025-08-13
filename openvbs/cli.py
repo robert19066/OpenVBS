@@ -15,7 +15,7 @@ def launch_cli():
     colors = cli.theme_manager.colors
     cli.print_animated_banner()
 
-    print(f"\n{colors['secondary']}Welcome to OpenVBS Plugin Management Console(PMC) 🌟")
+    print(f"\n{colors['secondary']}Welcome to OpenVBS Plugin Management Console(PMC) V1🌟")
     print(f"Type 'help' for commands, 'exit' to quit.\n")
 
     while True:
